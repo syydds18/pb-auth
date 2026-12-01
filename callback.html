@@ -35,6 +35,13 @@ p{margin:0;font-size:14px;line-height:22px}
 .switch input:checked+.slider:before{transform:translateX(20px)}
 .spin{width:34px;height:34px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;margin:0 auto 18px;animation:r 0.9s linear infinite}
 @keyframes r{to{transform:rotate(360deg)}}
+.overlay{position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.45)}
+.modal{width:100%;max-width:340px;padding:26px 22px 20px;text-align:center;background:var(--card);border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.3)}
+.modal h2{margin:0 0 12px;font-size:17px;font-weight:600;color:var(--title)}
+.modal .depts{max-height:180px;overflow-y:auto;margin:0 0 6px;padding:10px 14px;border-radius:10px;background:var(--bg);font-size:13px;line-height:21px;color:var(--title);text-align:left}
+.modal .opts{margin:2px 0 4px;font-size:12px;line-height:18px;color:var(--text)}
+.modal .btn{margin-top:14px}
+.modal .btn.cancel{margin-top:10px;background:none;color:var(--text);font-weight:400}
 </style>
 </head>
 <body>
@@ -151,6 +158,51 @@ function renderForm(data) {
     document.getElementById('fgnRow').style.display = hasIntl ? 'flex' : 'none';
   }
   updFgn();
+
+  /* 二次确认弹窗：提交前展示已选部门，确认后才真正下载 */
+  var form = document.querySelector('form');
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var picked = [];
+    document.querySelectorAll('#units input[type=checkbox]:checked').forEach(function (c) {
+      picked.push(c.value);
+    });
+    if (!picked.length) { alert('请至少选择一个部门'); return; }
+    var fgnBox = form.querySelector('input[name=foreigners]');
+    var avaBox = form.querySelector('input[name=avatar]');
+    var opts = [];
+    if (fgnBox && document.getElementById('fgnRow').style.display !== 'none') {
+      opts.push('同步外国人：' + (fgnBox.checked ? '开' : '关'));
+    }
+    if (avaBox) opts.push('同步头像：' + (avaBox.checked ? '开' : '关'));
+    var ov = document.createElement('div');
+    ov.className = 'overlay';
+    var md = document.createElement('div');
+    md.className = 'modal';
+    var h2 = document.createElement('h2');
+    h2.textContent = '确认同步范围';
+    var dp = document.createElement('div');
+    dp.className = 'depts';
+    dp.textContent = '共 ' + picked.length + ' 个部门：' + picked.join('、');
+    var op = document.createElement('div');
+    op.className = 'opts';
+    op.textContent = opts.join('　·　');
+    var okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.className = 'btn';
+    okBtn.textContent = '确认并下载描述文件';
+    okBtn.addEventListener('click', function () { form.submit(); });
+    var cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'btn cancel';
+    cancelBtn.textContent = '返回修改';
+    cancelBtn.addEventListener('click', function () { ov.remove(); });
+    md.appendChild(h2); md.appendChild(dp);
+    if (opts.length) md.appendChild(op);
+    md.appendChild(okBtn); md.appendChild(cancelBtn);
+    ov.appendChild(md);
+    document.body.appendChild(ov);
+  });
 }
 
 /* ── 主流程 ── */
