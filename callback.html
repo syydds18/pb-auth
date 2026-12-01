@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>来电识别 · 授权</title>
+<style>
+:root{--bg:#f2f4f8;--card:#ffffff;--title:#1f2329;--text:#646a73;--line:#e6e9ef;--accent:#3370ff}
+@media (prefers-color-scheme:dark){:root{--bg:#161719;--card:#202226;--title:#f2f3f5;--text:#a6abb3;--line:#2f3238}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg);font-family:-apple-system,'Segoe UI','Microsoft YaHei',sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+.card{width:100%;max-width:420px;padding:40px 32px 24px;text-align:center;background:var(--card);border-radius:18px;box-shadow:0 10px 34px rgba(31,35,41,.10)}
+.badge{width:72px;height:72px;margin:0 auto 22px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(51,112,255,.12)}
+.badge.ok{background:rgba(52,199,89,.12)}
+.badge.err{background:rgba(245,74,69,.12)}
+.badge.warn{background:rgba(255,149,0,.12)}
+h1{margin:0 0 10px;font-size:22px;font-weight:600;letter-spacing:.2px;color:var(--title)}
+p{margin:0;font-size:14px;line-height:22px}
+.hint{margin-top:18px;padding:12px 14px;border-radius:10px;background:var(--bg);font-size:13px;line-height:20px;text-align:left}
+.brand{margin-top:22px;padding-top:16px;border-top:1px solid var(--line);font-size:12px;opacity:.65}
+.btn{display:block;width:100%;margin:26px 0 0;padding:14px 0;border:none;border-radius:12px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;text-decoration:none;cursor:pointer;font-family:inherit;letter-spacing:.5px}
+.form{text-align:left;margin-top:18px}
+.radio{display:flex;flex-direction:column;gap:12px;padding:14px 4px 4px;font-size:14px;color:var(--title)}
+.list{max-height:220px;overflow-y:auto;margin:6px 0 0;padding:6px 12px;border-radius:10px;background:var(--bg)}
+.list label{display:flex;align-items:center;gap:10px;padding:9px 2px;font-size:14px;color:var(--title)}
+.search{width:100%;margin:14px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:14px;color:var(--title);font-family:inherit}
+.search:focus{outline:none;border-color:var(--accent)}
+.row{display:flex;align-items:center;justify-content:space-between;padding:14px 4px;border-bottom:1px solid var(--line);font-size:14px;color:var(--title)}
+.switch{position:relative;width:51px;height:31px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;inset:0;background:var(--line);border-radius:31px;transition:.2s;cursor:pointer}
+.slider:before{content:'';position:absolute;width:27px;height:27px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.switch input:checked+.slider{background:#34c759}
+.switch input:checked+.slider:before{transform:translateX(20px)}
+.spin{width:34px;height:34px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;margin:0 auto 18px;animation:r 0.9s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="card" id="app">
+<div class="badge"><div class="spin"></div></div>
+<h1>正在验证授权…</h1>
+<p>请稍候，正在确认你的身份与权限。</p>
+<div class="brand">您是哪位领导？ · 通讯录同步</div>
+</div>
+<script>
+'use strict';
+var API = 'https://1302897331-bnm3linmfr.ap-guangzhou.tencentscf.com';
+var LANDING = 'https://syydds18.github.io/pb-auth/';
+var qs = new URLSearchParams(location.search);
+var ICON = {
+  ok: '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#34c759" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
+  fail: '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#ff9500" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>',
+  phone: '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#3370ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>'
+};
+var app = document.getElementById('app');
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function card(cls, icon, h1, p, extra) {
+  app.innerHTML = '<div class="badge ' + cls + '">' + icon + '</div><h1>' + esc(h1) + '</h1>' +
+    '<p>' + esc(p) + '</p>' + (extra || '') +
+    '<div class="brand">您是哪位领导？ · 通讯录同步</div>';
+}
+function errCard(title, msg) {
+  card('err', ICON.fail, title, msg,
+    '<a class="btn" href="' + LANDING + '">重新授权</a>');
+}
+
+var INSTALL_HINT = '<div class="hint">· 下载后请到「设置 → 通用 → VPN与设备管理」安装描述文件（Safari 会提示「已下载描述文件」）。<br>· 重新下载会刷新密码，旧描述文件将自动失效。</div>';
+
+function switchRow(id, label, checked) {
+  return '<div class="row"' + (id ? ' id="' + id + '" style="display:none"' : '') +
+    '><span>' + esc(label) + '</span><label class="switch">' +
+    '<input type="checkbox" name="' + (id === 'fgnRow' ? 'foreigners' : 'avatar') + '"' +
+    (checked ? ' checked' : '') + '><span class="slider"></span></label></div>';
+}
+
+/* 已开通全部部门同步：头像/外国人开关 + 表单提交 scope=all */
+function renderAuto(data) {
+  var extra =
+    '<form class="form" method="post" action="' + API + '/carddav/issue">' +
+    '<input type="hidden" name="session" value="' + esc(data.session) + '">' +
+    '<input type="hidden" name="scope" value="all">' +
+    '<div class="radio"><label>已开通全部部门同步</label></div>' +
+    switchRow('fgnRow', '同步外国人', false).replace('style="display:none"', '') +
+    switchRow('', '同步头像', true) +
+    '<button class="btn" type="submit">生成并下载描述文件</button></form>' + INSTALL_HINT;
+  card('ok', ICON.ok, '授权成功', '你好，' + data.name + '。', extra);
+  var fgn = document.getElementById('fgnRow');
+  if (fgn) fgn.style.display = 'flex';
+}
+
+/* 选部门表单 */
+function renderForm(data) {
+  var note;
+  if (data.limited) {
+    note = data.max > 0 ? '🔒 管理员限定：仅可在下列部门中选择，最多 ' + data.max + ' 个'
+                        : '🔒 管理员限定：仅可同步下列部门';
+  } else if (data.max > 0) {
+    note = '🔒 管理员限定：最多可选择 ' + data.max + ' 个部门';
+  } else {
+    note = '请选择要同步的部门（可多选）';
+  }
+  var labels = '';
+  (data.choices || []).forEach(function (c) {
+    labels += '<label data-py="' + esc(c[1]) + '" data-in="' + esc(c[2]) + '">' +
+      '<input type="checkbox" name="units" value="' + esc(c[0]) + '"' +
+      (c[3] ? ' checked' : '') + '>' + esc(c[0]) + '</label>';
+  });
+  var extra =
+    '<form class="form" method="post" action="' + API + '/carddav/issue">' +
+    '<input type="hidden" name="session" value="' + esc(data.session) + '">' +
+    '<input type="hidden" name="scope" value="partial">' +
+    '<div class="radio"><label>' + esc(note) + '</label></div>' +
+    '<input class="search" id="usearch" placeholder="搜索部门（支持拼音 / 首字母）" autocomplete="off">' +
+    '<div class="list" id="units">' + labels + '</div>' +
+    switchRow('fgnRow', '同步外国人', false) +
+    switchRow('', '同步头像', true) +
+    '<button class="btn" type="submit">生成并下载描述文件</button></form>' + INSTALL_HINT;
+  card('', ICON.phone, '选择同步范围', '你好，' + data.name + '。请选择要同步到手机通讯录的内容。', extra);
+
+  document.getElementById('usearch').addEventListener('input', function () {
+    var q = this.value.toLowerCase();
+    document.querySelectorAll('#units label').forEach(function (l) {
+      var t = (l.textContent + ' ' + (l.getAttribute('data-py') || '') + ' ' +
+        (l.getAttribute('data-in') || '')).toLowerCase();
+      l.style.display = (!q || t.indexOf(q) >= 0) ? 'flex' : 'none';
+    });
+  });
+  var mx = data.max > 0 ? data.max : 0;
+  var boxes = document.querySelectorAll('#units input[type=checkbox]');
+  boxes.forEach(function (c) {
+    c.addEventListener('change', function () {
+      if (mx && this.checked &&
+          document.querySelectorAll('#units input[type=checkbox]:checked').length > mx) {
+        this.checked = false;
+        alert('最多只能选择 ' + mx + ' 个部门');
+      }
+      updFgn();
+    });
+  });
+  function updFgn() {
+    var hasIntl = false;
+    document.querySelectorAll('#units input[type=checkbox]:checked').forEach(function (c) {
+      if (c.value.indexOf('国际') >= 0) hasIntl = true;
+    });
+    document.getElementById('fgnRow').style.display = hasIntl ? 'flex' : 'none';
+  }
+  updFgn();
+}
+
+/* ── 主流程 ── */
+var errParam = qs.get('err');
+var code = qs.get('code');
+if (errParam) {
+  errCard('授权未完成', errParam);
+} else if (!code) {
+  errCard('参数缺失', '缺少授权码，请从授权页重新进入。');
+} else {
+  fetch(API + '/carddav/exchange', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: code, state: qs.get('state') || '' })
+  }).then(function (r) { return r.json(); }).then(function (d) {
+    if (d.action === 'auto') { renderAuto(d); return; }
+    if (d.action === 'form') { renderForm(d); return; }
+    if (d.error === 'not_whitelisted') {
+      card('warn', ICON.fail, '尚未开通', d.msg || '请联系管理员开通后再试。', '');
+      return;
+    }
+    errCard('授权失败', d.msg || '发生未知错误，请重试。');
+  }).catch(function () {
+    errCard('网络错误', '暂时无法连接服务，请稍后重试。');
+  });
+}
+</script>
+</body>
+</html>
